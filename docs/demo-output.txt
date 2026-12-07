@@ -1,0 +1,43 @@
+
+> sealedcheck@0.1.0 demo
+> tsx src/demo.ts
+
+
+━━ 1. Owner signed in to T3N testnet
+tenant DID: did:t3n:16f358…5e37 | balance: 19979.920788 credits
+
+━━ 2. Sealed vault contract
+registered z:16f358bc4748701cd295b9e6760c2f99b5e05e37:sealedcheck@0.1.0 (contract id 1251); private map z:…:vault readable only by it
+
+━━ 3. Applicant seals their record inside the enclave
+store → {"stored":true}
+(the record never leaves the TEE; nothing below can read it)
+
+━━ 4. Mint a least-privilege agent and grant it ONLY `check`
+org: did:t3n:5f5eb7…173e | agent: did:t3n:95a813…5cc4 | grant: check only
+
+━━ 5.1 Verifier asks: "Rental pre-check: the flat is £1,100 per month. Landlord needs income of 3x the rent, a UK resident, 18+, with a valid ID."
+planner (deterministic) → rules: {"min_age":18,"residency_in":["GB"],"id_not_expired":true,"min_monthly_income_cents":330000}
+   asking the enclave: aged 18+ · lives in GB · ID document not expired · net monthly income ≥ 3,300
+enclave answered: {"id_not_expired":true,"min_age":true,"min_monthly_income_cents":true,"residency_in":true}
+⇒ ELIGIBLE — meets all 4 requirement(s): aged 18+; lives in GB; ID document not expired; net monthly income ≥ 3,300.
+
+━━ 5.2 Verifier asks: "Loan pre-qualification: KYC verified, employed, net income at least £42,000 per year, bank account held for at least 24 months."
+planner (deterministic) → rules: {"kyc_verified":true,"employed":true,"min_monthly_income_cents":350000,"account_open_min_months":24}
+   asking the enclave: identity (KYC) verified · currently employed · net monthly income ≥ 3,500 · bank account open ≥ 24 months
+/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:765
+        throw new InvokeError(httpErrorMessage(label, reply.status), reply.status, reasonFromBody(reply.text, sent));
+              ^
+
+InvokeError: invoke request failed: server returned HTTP 403
+    at postKeyed (/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:765:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async invoke (/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:728:18)
+    at async <anonymous> (/home/runner/work/sealedcheck/sealedcheck/src/demo.ts:43:15) {
+  code: 'AGENT_EXECUTE_ERROR',
+  status: 403,
+  reason: 'insufficient_credit'
+}
+
+Node.js v22.23.5
+run: https://github.com/Alkaid472/sealedcheck/actions/runs/47787371781 at 2026-12-07T09:11:49Z
