@@ -30,9 +30,15 @@ console.log("(the record never leaves the TEE; nothing below can read it)");
 
 step("4. Mint a least-privilege agent and grant it ONLY `check`");
 const orgDid = await T.ensureOrg(o);
-const agent = await T.createAgent(o, orgDid, Number(process.env.SEALEDCHECK_AGENT_CREDITS || 3));
+const swept = await T.sweepStaleAgents(o, orgDid);
+if (swept) console.log(`(removed ${swept} stale agent(s) from interrupted runs)`);
+const CREDITS = Number(process.env.SEALEDCHECK_AGENT_CREDITS || 40);
+const agent = await T.createAgent(o, orgDid, CREDITS);
 await T.grantCheck(o, agent.agentDid);
-console.log("org:", short(orgDid), "| agent:", short(agent.agentDid), "| grant: check only");
+console.log("org:", short(orgDid), "| agent:", short(agent.agentDid), `| funded ${CREDITS} credits | grant: check only`);
+
+let exitCode = 0;
+try {
 
 const reqs: string[] = JSON.parse(await readFile(process.env.SEALEDCHECK_REQUIREMENTS || "examples/requirements.json", "utf8"));
 for (const [i, req] of reqs.entries()) {
@@ -40,7 +46,15 @@ for (const [i, req] of reqs.entries()) {
   const { rules, planner } = await plan(req);
   console.log(`planner (${planner}) → rules:`, JSON.stringify(rules));
   console.log("   asking the enclave:", describeRules(rules).join(" · "));
-  const res = await T.agentCheck(o, agent.apiKey, rules, version);
+  let res;
+  try {
+    res = await T.agentCheck(o, agent.apiKey, rules, version);
+  } catch (err: any) {
+    if (err?.reason !== "insufficient_credit") throw err;
+    console.log(`   (agent out of credit — owner tops it up with ${CREDITS} more and retries)`);
+    await T.topUp(o, agent.agentDid, CREDITS);
+    res = await T.agentCheck(o, agent.apiKey, rules, version);
+  }
   console.log("enclave answered:", JSON.stringify(res.answers));
   console.log("⇒", verdict(rules, res.answers).text);
 }
@@ -53,7 +67,12 @@ for (const e of await T.activity(o, 8)) {
   console.log(`#${e.seq_no} ${e.caller_type} ${short(e.actor)} for ${short(e.on_behalf_of)} ${e.function} ${e.outcome} ${e.custom ? JSON.stringify(e.custom) : ""} hash=${e.hash.slice(0, 12)}…`);
 }
 
-step("8. Cleanup: delete the short-lived agent");
-console.log(JSON.stringify(await T.deleteAgent(o, orgDid, agent.agentDid)));
-console.log("owner balance now:", await T.balance(o), "credits");
-process.exit(0);
+} catch (err: any) {
+  exitCode = 1;
+  console.log("ERROR:", err?.message, err?.reason ?? "");
+} finally {
+  step("8. Cleanup: delete the short-lived agent (its key stops working immediately)");
+  console.log(JSON.stringify(await T.deleteAgent(o, orgDid, agent.agentDid)));
+  console.log("owner balance now:", await T.balance(o), "credits");
+}
+process.exit(exitCode);

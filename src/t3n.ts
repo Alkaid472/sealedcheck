@@ -11,6 +11,7 @@ import {
   createEthAuthInput,
   getNodeUrl,
   getContractVersion,
+  createOrgDataClientFromSession,
   fanOutGrant,
   invoke,
   toBaseUnits,
@@ -113,6 +114,26 @@ export async function grantCheck(o: Owner, agentDid: string) {
       ["check"],
     ),
   );
+}
+
+/** Top up an agent (e.g. after an insufficient_credit refusal). */
+export async function topUp(o: Owner, agentDid: string, credits: number) {
+  await o.t3n.fundAgent(agentDid, toBaseUnits(credits), { note: "sealedcheck top-up" });
+}
+
+/** Delete SealedCheck agents left over from interrupted runs (best effort). */
+export async function sweepStaleAgents(o: Owner, orgDid: string): Promise<number> {
+  try {
+    const od = createOrgDataClientFromSession(o.t3n, getNodeUrl());
+    const { agents } = await od.listAgents({ orgDid } as any);
+    let n = 0;
+    for (const a of agents.filter((a: any) => /^SealedCheck agent/.test(a.name))) {
+      await o.t3n.deleteAgent(orgDid, a.did).then(() => n++).catch(() => {});
+    }
+    return n;
+  } catch {
+    return 0;
+  }
 }
 
 /** The agent's only power: ask yes/no questions about the applicant. */
