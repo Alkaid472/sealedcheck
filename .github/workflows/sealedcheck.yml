@@ -1,0 +1,61 @@
+name: sealedcheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      contract_version:
+        description: "Contract version to register (raise it to ship a new build)"
+        default: "0.1.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Build the sealed vault TEE contract (wasm32-wasip2)
+        run: |
+          rustup target add wasm32-wasip2
+          cd contract && cargo test --quiet && cargo build --target wasm32-wasip2 --release
+          ls -lh target/wasm32-wasip2/release/*.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealedcheck-contract-wasm
+          path: contract/target/wasm32-wasip2/release/agent_vault_starter.wasm
+
+  demo:
+    # End-to-end run on the Terminal 3 testnet. Manual only, so credits are spent on purpose.
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: sealedcheck-contract-wasm
+          path: contract/target/wasm32-wasip2/release
+      - name: Run SealedCheck on T3N testnet
+        env:
+          T3N_API_KEY: ${{ secrets.T3N_API_KEY }}
+          SEALEDCHECK_CONTRACT_VERSION: ${{ inputs.contract_version }}
+          SEALEDCHECK_LLM_BASE_URL: ${{ secrets.SEALEDCHECK_LLM_BASE_URL }}
+          SEALEDCHECK_LLM_API_KEY: ${{ secrets.SEALEDCHECK_LLM_API_KEY }}
+          SEALEDCHECK_LLM_MODEL: ${{ secrets.SEALEDCHECK_LLM_MODEL }}
+        run: |
+          set -o pipefail
+          npm run demo 2>&1 | tee demo-output.txt
+          { echo '```'; cat demo-output.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-output
+          path: demo-output.txt

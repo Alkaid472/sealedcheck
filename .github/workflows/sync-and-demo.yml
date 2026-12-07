@@ -1,0 +1,51 @@
+name: sync-and-demo
+# Maintainer helper: unpacks an uploaded source bundle (bundle.tgz) into the repo,
+# then builds the TEE contract and runs the end-to-end demo on T3N testnet.
+# The demo transcript is committed to docs/demo-output.txt.
+on:
+  push:
+    paths: ["bundle.tgz"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack bundle
+        run: |
+          git config user.name "Alkaid472"
+          git config user.email "tangqianji047@gmail.com"
+          if [ -f bundle.tgz ]; then
+            tar -xzf bundle.tgz
+            git rm -q --cached bundle.tgz && rm bundle.tgz
+            git add -A
+            git commit -qm "Sync source" || true
+            git push
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test
+      - name: Build TEE contract
+        run: |
+          rustup target add wasm32-wasip2
+          cd contract && cargo build --target wasm32-wasip2 --release
+      - name: Run demo on T3N testnet
+        env:
+          T3N_API_KEY: ${{ secrets.T3N_API_KEY }}
+        run: |
+          mkdir -p docs
+          set -o pipefail
+          npm run demo 2>&1 | grep -v -i "api.key\|apikey" | tee docs/demo-output.txt
+      - name: Publish transcript
+        if: always()
+        run: |
+          mkdir -p docs
+          [ -s docs/demo-output.txt ] || echo "demo did not run" > docs/demo-output.txt
+          echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} at $(date -u +%FT%TZ)" >> docs/demo-output.txt
+          git add docs/demo-output.txt
+          git commit -qm "Demo transcript" || true
+          git pull -q --rebase && git push
