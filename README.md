@@ -18,6 +18,13 @@ enclave → {min_age:true, residency_in:true, id_not_expired:true, min_monthly_i
 agent   → ELIGIBLE — meets all 4 requirement(s)
 ```
 
+## Demo
+
+* **Video (1:40):** [`docs/sealedcheck-demo.mp4`](docs/sealedcheck-demo.mp4) — a real run on T3N testnet.
+* **Latest live transcript:** [`docs/demo-output.txt`](docs/demo-output.txt) — written by the
+  `sync-and-demo` GitHub Actions workflow on every run (4 questions: 2 eligible, 2 not; the agent's
+  write attempt refused with HTTP 403; activity-log entries; agent deleted).
+
 ## How it works
 
 ```
