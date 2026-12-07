@@ -1,0 +1,16 @@
+{
+  "full_name": "Jamie Rivera",
+  "date_of_birth": "1996-05-02",
+  "nationality": "GB",
+  "residential_address": { "line1": "12 Example Road", "city": "Manchester", "postcode": "M1 1AA", "country": "GB" },
+  "email": "jamie.rivera@example.com",
+  "phone": "+44 7700 900456",
+  "national_id": { "type": "passport", "number": "123456789", "issuing_country": "GB", "expires_on": "2030-09-30" },
+  "kyc": { "status": "verified", "verified_on": "2026-03-14" },
+  "account": {
+    "iban": "GB29NWBK60161331926819", "sort_code": "60-16-13", "account_number": "31926819",
+    "type": "current", "currency": "GBP", "opened_on": "2021-02-01", "balance_cents": 625000
+  },
+  "employment": { "status": "employed", "employer": "Example Analytics Ltd", "monthly_net_income_cents": 345000 },
+  "tax_residency": "GB"
+}

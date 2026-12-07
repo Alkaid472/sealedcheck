@@ -1,0 +1,19 @@
+{
+  "name": "sealedcheck",
+  "version": "0.1.0",
+  "description": "Privacy-preserving eligibility agent on the Terminal 3 Network: answers 'is this applicant eligible?' with yes/no from a TEE enclave, never seeing the applicant's data.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "sealedcheck": "src/cli.ts" },
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "plan": "tsx src/cli.ts plan",
+    "demo": "tsx src/demo.ts",
+    "build:contract": "cd contract && cargo build --target wasm32-wasip2 --release"
+  },
+  "dependencies": {
+    "@terminal3/t3n-sdk": "^5.45.0",
+    "tsx": "^4.19.0"
+  },
+  "engines": { "node": ">=20" }
+}
