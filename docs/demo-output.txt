@@ -4,17 +4,18 @@
 
 
 ━━ 1. Owner signed in to T3N testnet
-tenant DID: did:t3n:16f358…5e37 | balance: 19979.920788 credits
+tenant DID: did:t3n:16f358…5e37 | balance: 18025.927445 credits
 
 ━━ 2. Sealed vault contract
-registered z:16f358bc4748701cd295b9e6760c2f99b5e05e37:sealedcheck@0.1.0 (contract id 1251); private map z:…:vault readable only by it
+z:16f358bc4748701cd295b9e6760c2f99b5e05e37:sealedcheck@0.1.0 already registered
 
 ━━ 3. Applicant seals their record inside the enclave
 store → {"stored":true}
 (the record never leaves the TEE; nothing below can read it)
 
 ━━ 4. Mint a least-privilege agent and grant it ONLY `check`
-org: did:t3n:5f5eb7…173e | agent: did:t3n:95a813…5cc4 | grant: check only
+(removed 1 stale agent(s) from interrupted runs)
+org: did:t3n:5f5eb7…173e | agent: did:t3n:7ef01e…98c6 | funded 40 credits | grant: check only
 
 ━━ 5.1 Verifier asks: "Rental pre-check: the flat is £1,100 per month. Landlord needs income of 3x the rent, a UK resident, 18+, with a valid ID."
 planner (deterministic) → rules: {"min_age":18,"residency_in":["GB"],"id_not_expired":true,"min_monthly_income_cents":330000}
@@ -25,19 +26,38 @@ enclave answered: {"id_not_expired":true,"min_age":true,"min_monthly_income_cent
 ━━ 5.2 Verifier asks: "Loan pre-qualification: KYC verified, employed, net income at least £42,000 per year, bank account held for at least 24 months."
 planner (deterministic) → rules: {"kyc_verified":true,"employed":true,"min_monthly_income_cents":350000,"account_open_min_months":24}
    asking the enclave: identity (KYC) verified · currently employed · net monthly income ≥ 3,500 · bank account open ≥ 24 months
-/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:765
-        throw new InvokeError(httpErrorMessage(label, reply.status), reply.status, reasonFromBody(reply.text, sent));
-              ^
+   (agent out of credit — owner tops it up with 40 more and retries)
+enclave answered: {"account_open_min_months":true,"employed":true,"kyc_verified":true,"min_monthly_income_cents":false}
+⇒ NOT ELIGIBLE — does not meet: net monthly income ≥ 3,500. (Meets: identity (KYC) verified; currently employed; bank account open ≥ 24 months.)
 
-InvokeError: invoke request failed: server returned HTTP 403
-    at postKeyed (/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:765:15)
-    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
-    at async invoke (/home/runner/work/sealedcheck/sealedcheck/node_modules/@terminal3/t3n-client/dist/index.esm.js:728:18)
-    at async <anonymous> (/home/runner/work/sealedcheck/sealedcheck/src/demo.ts:43:15) {
-  code: 'AGENT_EXECUTE_ERROR',
-  status: 403,
-  reason: 'insufficient_credit'
-}
+━━ 5.3 Verifier asks: "Age-restricted purchase: customer must be over 21 and living in the UK or Ireland."
+planner (deterministic) → rules: {"min_age":21,"residency_in":["GB","IE"]}
+   asking the enclave: aged 21+ · lives in GB / IE
+   (agent out of credit — owner tops it up with 40 more and retries)
+enclave answered: {"min_age":true,"residency_in":true}
+⇒ ELIGIBLE — meets all 2 requirement(s): aged 21+; lives in GB / IE.
 
-Node.js v22.23.5
-run: https://github.com/Alkaid472/sealedcheck/actions/runs/47787371781 at 2026-12-07T09:11:49Z
+━━ 5.4 Verifier asks: "Deposit check for a mortgage: at least £10,000 in savings."
+planner (deterministic) → rules: {"min_balance_cents":1000000}
+   asking the enclave: balance ≥ 10,000
+   (agent out of credit — owner tops it up with 40 more and retries)
+enclave answered: {"min_balance_cents":false}
+⇒ NOT ELIGIBLE — does not meet: balance ≥ 10,000.
+
+━━ 6. Boundary test: the agent tries to overwrite the record
+refused by T3N (HTTP 403) — agent was never granted 'store'
+
+━━ 7. Tamper-evident activity log (latest entries)
+#429834 agent did:t3n:7ef01e…98c6 for did:t3n:16f358…5e37 store denied  hash=de605bcb83b2…
+#429833 agent did:t3n:7ef01e…98c6 for did:t3n:16f358…5e37 check success {"all_passed":"false","rules_asked":"1","vault_op":"check"} hash=c8c7deee82bd…
+#429831 human did:t3n:16f358…5e37 for did:t3n:16f358…5e37 agent-credit-transfer success  hash=80e6f4b9036c…
+#429830 human did:t3n:16f358…5e37 for did:t3n:16f358…5e37 fund-agent success  hash=16dcea29aa45…
+#429826 agent did:t3n:7ef01e…98c6 for did:t3n:16f358…5e37 check denied  hash=bcab07c80cf9…
+#429824 agent did:t3n:7ef01e…98c6 for did:t3n:16f358…5e37 check success {"all_passed":"true","rules_asked":"2","vault_op":"check"} hash=9379546ee766…
+#429821 human did:t3n:16f358…5e37 for did:t3n:16f358…5e37 agent-credit-transfer success  hash=5cab0319702c…
+#429820 human did:t3n:16f358…5e37 for did:t3n:16f358…5e37 fund-agent success  hash=985524f013a6…
+
+━━ 8. Cleanup: delete the short-lived agent (its key stops working immediately)
+{"orgsSwept":1,"edgesPurged":1,"registryRecordDeleted":true}
+owner balance now: 16644.943883 credits
+run: https://github.com/Alkaid472/sealedcheck/actions/runs/47787900985 at 2026-12-07T09:15:20Z
